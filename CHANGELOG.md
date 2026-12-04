@@ -27,3 +27,6 @@
 - Retries apply to all requests to LogRocket (status check, release creation, and artifact uploads), not only to file uploads. Network errors also retry.
 - `max-retries` and `max-retry-delay` are now global options. They work with all commands, and you can set them with the `LOGROCKET_MAX_RETRIES` and `LOGROCKET_MAX_RETRY_DELAY` environment variables.
 - Note for `release --strict`: if a request fails but the server created the release, the retry gets a 409 and the command fails with "Release already exists". If you use `--strict` in a build script, make sure that the script can handle this failure, or use `--max-retries 0`.
+
+# 0.17.1
+- Fix `upload` and `upload-mobile` failing with "Error accessing stats" when given an absolute path (for example, a path that starts with `~`).
