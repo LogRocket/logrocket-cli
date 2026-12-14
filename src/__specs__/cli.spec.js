@@ -39,16 +39,26 @@ describe('CLI dispatch tests', function cliTests() {
     });
   };
 
-  const addUploadRequest = (url) => {
+  const addUploadRequest = (url, { name } = {}) => {
     const uploadID = (100000 + Math.floor(Math.random() * 999999)).toString(16);
     addExpectRequest(url, {
       status: 200,
-      body: { signed_url: `http://localhost:8818/upload/${uploadID}` },
+      body: {
+        signed_url: `http://localhost:8818/upload/${uploadID}`,
+        ...(name === undefined ? {} : { name }),
+      },
     });
     addExpectRequest(`/upload/${uploadID}`, { status: 200 });
+
+    if (name !== undefined) {
+      addExpectRequest(`${url}${name}/confirm/`, { status: 200 });
+    }
   };
 
-  const addArtifactRequest = (release = '1.0.2') => addUploadRequest(`/v1/orgs/org/apps/app/releases/${encodeURIComponent(release)}/artifacts/`);
+  const addArtifactRequest = (release = '1.0.2') => {
+    const name = (100000 + Math.floor(Math.random() * 999999)).toString(16);
+    return addUploadRequest(`/v1/orgs/org/apps/app/releases/${encodeURIComponent(release)}/artifacts/`, { name });
+  };
 
   const addReleaseArtifactRequest = () => addUploadRequest('/v1/orgs/org/apps/app/release-artifacts/');
 
@@ -324,7 +334,7 @@ describe('CLI dispatch tests', function cliTests() {
 
     expect(result.err).to.be.null();
     expect(result.stdout).to.contain('Found 3 files');
-    expect(matchedRequests).to.have.length(6 + 1);
+    expect(matchedRequests).to.have.length(9 + 1);
     expect(unmatchedRequests).to.have.length(0);
 
     expect(matchedRequests[0].method).to.equal('GET');
@@ -377,7 +387,7 @@ describe('CLI dispatch tests', function cliTests() {
 
     expect(result.err).to.be.null();
     expect(result.stdout).to.contain('Found 3 files');
-    expect(matchedRequests).to.have.length(6 + 1);
+    expect(matchedRequests).to.have.length(9 + 1);
     expect(unmatchedRequests).to.have.length(0);
 
     expect(matchedRequests[0].method).to.equal('GET');
@@ -413,7 +423,7 @@ describe('CLI dispatch tests', function cliTests() {
 
     expect(result.err).to.be.null();
     expect(result.stdout).to.contain('Found 1 file');
-    expect(matchedRequests).to.have.length(3);
+    expect(matchedRequests).to.have.length(4);
     expect(unmatchedRequests).to.have.length(0);
 
     const [s, r1, u1] = matchedRequests;
@@ -450,7 +460,7 @@ describe('CLI dispatch tests', function cliTests() {
 
     expect(result.err).to.be.null();
     expect(result.stdout).to.contain('Found 2 files');
-    expect(matchedRequests).to.have.length(5);
+    expect(matchedRequests).to.have.length(7);
     expect(unmatchedRequests).to.have.length(0);
 
     expect(matchedRequests[0].method).to.equal('GET');
@@ -559,7 +569,7 @@ describe('CLI dispatch tests', function cliTests() {
     ]);
 
     expect(result.err).to.be.null();
-    expect(matchedRequests).to.have.length(4);
+    expect(matchedRequests).to.have.length(5);
     expect(matchedRequests[3].body).to.equal("'one js contents';\n");
     expect(unmatchedRequests).to.have.length(0);
   }));
@@ -579,7 +589,7 @@ describe('CLI dispatch tests', function cliTests() {
     ]);
 
     expect(result.err).to.be.null();
-    expect(matchedRequests).to.have.length(4);
+    expect(matchedRequests).to.have.length(5);
     expect(unmatchedRequests).to.have.length(0);
   }));
 

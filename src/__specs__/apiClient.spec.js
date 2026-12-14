@@ -30,11 +30,17 @@ describe('CLI apiClient tests', () => {
   it('should send a request to fetch an upload url', mochaAsync(async () => {
     fetchMock.post(
       'http://example.com/v1/orgs/org/apps/app/releases/1.0.2/artifacts/',
-      () => ({ signed_url: 'http://example.com/upload' }),
+      () => ({ signed_url: 'http://example.com/upload', name: 'abc123' }),
       { name: 'troytown' }
     );
 
     fetchMock.put('http://example.com/upload', () => 200, { name: 'gcloud' });
+
+    fetchMock.post(
+      'http://example.com/v1/orgs/org/apps/app/releases/1.0.2/artifacts/abc123/confirm/',
+      () => 204,
+      { name: 'confirm' }
+    );
 
     const release = '1.0.2';
     await client.uploadFile({
@@ -44,7 +50,7 @@ describe('CLI apiClient tests', () => {
       url: `releases/${release}/artifacts`,
     });
 
-    expect(fetchMock.calls().matched).to.have.length(2);
+    expect(fetchMock.calls().matched).to.have.length(3);
     expect(fetchMock.calls().unmatched).to.have.length(0);
 
     const tt = fetchMock.lastOptions('troytown');
@@ -53,6 +59,68 @@ describe('CLI apiClient tests', () => {
 
     const gCloud = fetchMock.lastOptions('gcloud');
     expect(gCloud.body).to.equal('stuff!');
+
+    const confirm = fetchMock.lastOptions('confirm');
+    expect(confirm.headers).to.have.property('Authorization', 'Token org:app:key');
+  }));
+
+  it('should not confirm an upload that failed', mochaAsync(async () => {
+    fetchMock.post(
+      'http://example.com/v1/orgs/org/apps/app/releases/1.0.2/artifacts/',
+      () => ({ signed_url: 'http://example.com/upload', name: 'abc123' }),
+    );
+
+    fetchMock.put('http://example.com/upload', () => 403);
+
+    const res = await client.uploadFile({
+      data: { filepath: '~/path.js' },
+      contents: 'stuff!',
+      url: 'releases/1.0.2/artifacts',
+    });
+
+    expect(res.ok).to.equal(false);
+    expect(fetchMock.calls().matched).to.have.length(2);
+  }));
+
+  it('should not confirm uploads that have no artifact name', mochaAsync(async () => {
+    fetchMock.post(
+      'http://example.com/v1/orgs/org/apps/app/release-artifacts/',
+      () => ({ signed_url: 'http://example.com/upload', filepath: 'org/app/1.0.2/meta' }),
+    );
+
+    fetchMock.put('http://example.com/upload', () => 200);
+
+    const res = await client.uploadFile({
+      data: { filepath: 'meta', release: '1.0.2' },
+      contents: 'stuff!',
+      url: 'release-artifacts',
+    });
+
+    expect(res.ok).to.equal(true);
+    expect(fetchMock.calls().matched).to.have.length(2);
+  }));
+
+  it('should treat a missing confirm endpoint as success', mochaAsync(async () => {
+    fetchMock.post(
+      'http://example.com/v1/orgs/org/apps/app/releases/1.0.2/artifacts/',
+      () => ({ signed_url: 'http://example.com/upload', name: 'abc123' }),
+    );
+
+    fetchMock.put('http://example.com/upload', () => 200);
+
+    fetchMock.post(
+      'http://example.com/v1/orgs/org/apps/app/releases/1.0.2/artifacts/abc123/confirm/',
+      () => 404,
+    );
+
+    const res = await client.uploadFile({
+      data: { filepath: '~/path.js' },
+      contents: 'stuff!',
+      url: 'releases/1.0.2/artifacts',
+    });
+
+    expect(res.ok).to.equal(true);
+    expect(fetchMock.calls().matched).to.have.length(3);
   }));
 
   const fetchError = (cause) => {

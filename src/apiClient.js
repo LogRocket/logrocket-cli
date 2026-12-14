@@ -68,7 +68,7 @@ class ApiClient {
     };
   }
 
-  async _makeRequest({ url, data }) {
+  _urlFor(path) {
     const parts = this.apikey.split(':');
 
     let orgSlug;
@@ -83,7 +83,11 @@ class ApiClient {
       );
     }
 
-    return retryableFetch(`${this.apihost}/v1/orgs/${orgSlug}/apps/${appSlug}/${url}/`, {
+    return `${this.apihost}/v1/orgs/${orgSlug}/apps/${appSlug}/${path}/`;
+  }
+
+  async _makeRequest({ url, data }) {
+    return retryableFetch(this._urlFor(url), {
       ...this.retry,
       method: 'POST',
       headers: this.headers,
@@ -146,27 +150,30 @@ class ApiClient {
       duplex: 'half',
     });
 
-    if (this._gcsBucket) {
-      await fetch(`${this.apihost}/gcloud/`, {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          'X-Goog-Channel-Token': this._gcsToken,
-        },
-        body: JSON.stringify({
-          name: fileData.name,
-          bucket: this._gcsBucket,
-        }),
-        duplex: 'half',
-      });
+    // The release-artifacts endpoint stores files by path and tracks no upload
+    // state, so only named artifacts have anything to confirm.
+    if (!result.ok || !fileData.name) {
+      return result;
     }
 
-    return result;
+    return this._confirmUpload({ name: fileData.name, url });
   }
 
-  setGCSData({ gcsToken, gcsBucket }) {
-    this._gcsToken = gcsToken;
-    this._gcsBucket = gcsBucket;
+  // Without this, deployments that get no storage bucket notification have nothing
+  // telling them the upload finished, and the artifact stays pending forever.
+  async _confirmUpload({ name, url }) {
+    const res = await retryableFetch(this._urlFor(`${url}/${name}/confirm`), {
+      ...this.retry,
+      method: 'POST',
+      headers: this.headers,
+    });
+
+    // An older API has no confirm endpoint, so the upload itself is all there is.
+    if (res.status === 404) {
+      return { ok: true, status: res.status };
+    }
+
+    return res;
   }
 }
 

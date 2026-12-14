@@ -26,13 +26,6 @@ export const uploadProguard = async (args) => {
   });
   await client.checkStatus();
 
-  if (args['gcs-token']) {
-    client.setGCSData({
-      gcsToken: args['gcs-token'],
-      gcsBucket: args['gcs-bucket'],
-    });
-  }
-
   const fileStats = statSync(path, { throwIfNoEntry: false });
   if (!fileStats) {
     console.error(`${path} does not exist`);

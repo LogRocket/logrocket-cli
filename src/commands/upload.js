@@ -22,18 +22,6 @@ export const builder = (args) => {
       describe: 'Sets a URL prefix in front of all files. Defaults to "~/"',
     })
     .demand(1, 'Missing upload path: e.g. logrocket upload -r 1.2.3 dist/')
-    .option('gcs-token', { // for testing, pass the webhook token to get an immediate pending=no
-      type: 'string',
-      describe: false,
-    })
-    .option('gcs-bucket', { // for testing, pass the webhook bucket to get an immediate pending=no
-      type: 'string',
-      describe: false,
-    })
-    .implies({
-      'gcs-token': 'gcs-bucket',
-      'gcs-bucket': 'gcs-token',
-    })
     .help('help');
 };
 
@@ -51,13 +39,6 @@ export const handler = async (args) => {
     verbose,
   });
   await client.checkStatus();
-
-  if (args['gcs-token']) {
-    client.setGCSData({
-      gcsToken: args['gcs-token'],
-      gcsBucket: args['gcs-bucket'],
-    });
-  }
 
   const uploadFile = async ({ path, name }) => {
     console.info(`Uploading: ${name}`);
