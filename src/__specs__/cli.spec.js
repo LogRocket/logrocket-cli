@@ -428,6 +428,18 @@ describe('CLI dispatch tests', function cliTests() {
     expect(u1.body).to.equal('\'one js contents\';\n');
   }));
 
+  it('should upload a file passed as an absolute path', mochaAsync(async () => {
+    addCliStatusMessage();
+    addArtifactRequest();
+
+    const result = await executeCommand(`upload -k org:app:secret -r 1.0.2 --apihost="http://localhost:8818" ${process.cwd()}/test/fixtures/subdir/one.js`);
+
+    expect(result.err).to.be.null();
+    expect(result.stdout).to.contain('Found 1 file');
+    expect(matchedRequests[1].body).to.equal('{"filepath":"~/one.js"}');
+    expect(matchedRequests[2].body).to.equal('\'one js contents\';\n');
+  }));
+
   it('should upload the passed files', mochaAsync(async () => {
     addCliStatusMessage();
 
