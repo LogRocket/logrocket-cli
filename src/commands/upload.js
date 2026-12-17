@@ -62,7 +62,10 @@ export const handler = async (args) => {
         console.error(res.confirmFailed
           ? `Uploaded, but could not confirm: ${name}`
           : `Failed to upload: ${name}`);
-        await formatError(res, { verbose, exit: false });
+        // Without --verbose, formatError only prints the hint repeated below.
+        if (verbose) {
+          await formatError(res, { verbose, exit: false });
+        }
       } else if (res.confirmUnsupported) {
         unconfirmed += 1;
       }
@@ -87,7 +90,8 @@ export const handler = async (args) => {
   }
 
   if (failures > 0) {
-    console.error(`Failed to upload ${failures} of ${fileList.length} file${fileList.length === 1 ? '' : 's'}`);
+    const hint = verbose ? '' : '. Rerun with --verbose for details';
+    console.error(`Failed to upload ${failures} of ${fileList.length} file${fileList.length === 1 ? '' : 's'}${hint}`);
     process.exit(1);
   }
 

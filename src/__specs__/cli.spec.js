@@ -695,7 +695,31 @@ describe('CLI dispatch tests', function cliTests() {
     expect(result.err.code).to.equal(1);
     expect(result.stderr).to.contain('Failed to upload: one.js');
     expect(result.stderr).to.contain('Failed to upload: two.jsx');
+    expect(result.stderr).to.contain('Failed to upload 2 of 2 files. Rerun with --verbose for details');
+    expect(result.stdout).to.not.contain('For additional details');
+    expect(matchedRequests).to.have.length(3);
+    expect(unmatchedRequests).to.have.length(0);
+  }));
+
+  it('should print details for every failure with --verbose', mochaAsync(async () => {
+    addCliStatusMessage();
+    addExpectRequest('/v1/orgs/org/apps/app/releases/1.0.2/artifacts/', { status: 400, body: { error: 'nope' } });
+    addExpectRequest('/v1/orgs/org/apps/app/releases/1.0.2/artifacts/', { status: 400, body: { error: 'nope' } });
+
+    const result = await executeCommand([
+      'upload',
+      '-k org:app:secret',
+      '-r 1.0.2',
+      '--apihost="http://localhost:8818"',
+      `${FIXTURE_PATH}subdir/one.js`,
+      `${FIXTURE_PATH}two.jsx`,
+      '--verbose',
+    ]);
+
+    expect(result.err.code).to.equal(1);
+    expect(result.stderr.split('nope').length - 1).to.equal(2);
     expect(result.stderr).to.contain('Failed to upload 2 of 2 files');
+    expect(result.stderr).to.not.contain('Rerun with --verbose');
     expect(matchedRequests).to.have.length(3);
     expect(unmatchedRequests).to.have.length(0);
   }));
