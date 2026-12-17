@@ -41,6 +41,7 @@ export const handler = async (args) => {
   await client.checkStatus();
 
   let failures = 0;
+  let unconfirmed = 0;
 
   const uploadFile = async ({ path, name }) => {
     console.info(`Uploading: ${name}`);
@@ -63,7 +64,7 @@ export const handler = async (args) => {
           : `Failed to upload: ${name}`);
         await formatError(res, { verbose, exit: false });
       } else if (res.confirmUnsupported) {
-        console.warn(`Uploaded, but LogRocket did not confirm: ${name}. It may not be used.`);
+        unconfirmed += 1;
       }
     } catch (err) {
       console.error(err.message);
@@ -86,8 +87,12 @@ export const handler = async (args) => {
   }
 
   if (failures > 0) {
-    console.error(`Failed to upload ${failures} of ${fileList.length} files`);
+    console.error(`Failed to upload ${failures} of ${fileList.length} file${fileList.length === 1 ? '' : 's'}`);
     process.exit(1);
+  }
+
+  if (unconfirmed > 0) {
+    console.warn(`Uploaded ${unconfirmed} file${unconfirmed === 1 ? '' : 's'} that LogRocket did not confirm. They may not be used.`);
   }
 
   console.info('Success!');

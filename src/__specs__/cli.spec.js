@@ -654,6 +654,30 @@ describe('CLI dispatch tests', function cliTests() {
     expect(unmatchedRequests).to.have.length(0);
   }));
 
+  it('should warn about uploads the server did not confirm', mochaAsync(async () => {
+    addCliStatusMessage();
+    addExpectRequest('/v1/orgs/org/apps/app/releases/1.0.2/artifacts/', {
+      status: 200,
+      body: { signed_url: 'http://localhost:8818/upload/', name: 'abc123' },
+    });
+    addExpectRequest('/upload/', { status: 200 });
+    addExpectRequest('/v1/orgs/org/apps/app/releases/1.0.2/artifacts/abc123/confirm/', { status: 404 });
+
+    const result = await executeCommand([
+      'upload',
+      '-k org:app:secret',
+      '-r 1.0.2',
+      '--apihost="http://localhost:8818"',
+      `${FIXTURE_PATH}subdir/one.js`,
+    ]);
+
+    expect(result.err).to.be.null();
+    expect(result.stderr).to.contain('Uploaded 1 file that LogRocket did not confirm');
+    expect(result.stdout).to.contain('Success!');
+    expect(matchedRequests).to.have.length(4);
+    expect(unmatchedRequests).to.have.length(0);
+  }));
+
   it('should report every file that failed', mochaAsync(async () => {
     addCliStatusMessage();
     addExpectRequest('/v1/orgs/org/apps/app/releases/1.0.2/artifacts/', { status: 400 });
