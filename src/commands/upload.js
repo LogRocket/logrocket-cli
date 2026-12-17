@@ -22,18 +22,6 @@ export const builder = (args) => {
       describe: 'Sets a URL prefix in front of all files. Defaults to "~/"',
     })
     .demand(1, 'Missing upload path: e.g. logrocket upload -r 1.2.3 dist/')
-    .option('gcs-token', { // for testing, pass the webhook token to get an immediate pending=no
-      type: 'string',
-      describe: false,
-    })
-    .option('gcs-bucket', { // for testing, pass the webhook bucket to get an immediate pending=no
-      type: 'string',
-      describe: false,
-    })
-    .implies({
-      'gcs-token': 'gcs-bucket',
-      'gcs-bucket': 'gcs-token',
-    })
     .help('help');
 };
 
@@ -52,12 +40,8 @@ export const handler = async (args) => {
   });
   await client.checkStatus();
 
-  if (args['gcs-token']) {
-    client.setGCSData({
-      gcsToken: args['gcs-token'],
-      gcsBucket: args['gcs-bucket'],
-    });
-  }
+  let failures = 0;
+  let unconfirmed = 0;
 
   const uploadFile = async ({ path, name }) => {
     console.info(`Uploading: ${name}`);
@@ -74,8 +58,16 @@ export const handler = async (args) => {
       const res = await client.uploadFile(data);
 
       if (!res.ok) {
-        console.error(`Failed to upload: ${name}`);
-        await formatError(res, { verbose });
+        failures += 1;
+        console.error(res.confirmFailed
+          ? `Uploaded, but could not confirm: ${name}`
+          : `Failed to upload: ${name}`);
+        // Without --verbose, formatError only prints the hint repeated below.
+        if (verbose) {
+          await formatError(res, { verbose, exit: false });
+        }
+      } else if (res.confirmUnsupported) {
+        unconfirmed += 1;
       }
     } catch (err) {
       console.error(err.message);
@@ -95,6 +87,16 @@ export const handler = async (args) => {
   const CHUNK_SIZE = 10;
   for (let i = 0; i < fileList.length; i += CHUNK_SIZE) {
     await Promise.all(fileList.slice(i, i + CHUNK_SIZE).map(uploadFile));
+  }
+
+  if (failures > 0) {
+    const hint = verbose ? '' : '. Rerun with --verbose for details';
+    console.error(`Failed to upload ${failures} of ${fileList.length} file${fileList.length === 1 ? '' : 's'}${hint}`);
+    process.exit(1);
+  }
+
+  if (unconfirmed > 0) {
+    console.warn(`Uploaded ${unconfirmed} file${unconfirmed === 1 ? '' : 's'} that LogRocket did not confirm. They may not be used.`);
   }
 
   console.info('Success!');

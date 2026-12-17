@@ -55,13 +55,6 @@ export const uploadMachO = async (args) => {
   });
   await client.checkStatus();
 
-  if (args['gcs-token']) {
-    client.setGCSData({
-      gcsToken: args['gcs-token'],
-      gcsBucket: args['gcs-bucket'],
-    });
-  }
-
   const uploadFile = async ({ arch, fileFormat, name, path, uuid }) => {
     console.info(`Uploading: ${name} ${arch}`);
 
