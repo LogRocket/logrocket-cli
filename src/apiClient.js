@@ -156,24 +156,29 @@ class ApiClient {
       return result;
     }
 
-    return this._confirmUpload({ name: fileData.name, url });
+    const confirmation = await this._confirmUpload({ name: fileData.name, url });
+
+    // An older API has no confirm endpoint, so the upload itself is all there is.
+    if (confirmation.status === 404) {
+      result.confirmUnsupported = true;
+      return result;
+    }
+
+    if (!confirmation.ok) {
+      confirmation.confirmFailed = true;
+    }
+
+    return confirmation;
   }
 
   // Without this, deployments that get no storage bucket notification have nothing
   // telling them the upload finished, and the artifact stays pending forever.
   async _confirmUpload({ name, url }) {
-    const res = await retryableFetch(this._urlFor(`${url}/${name}/confirm`), {
+    return retryableFetch(this._urlFor(`${url}/${encodeURIComponent(name)}/confirm`), {
       ...this.retry,
       method: 'POST',
       headers: this.headers,
     });
-
-    // An older API has no confirm endpoint, so the upload itself is all there is.
-    if (res.status === 404) {
-      return { ok: true, status: res.status };
-    }
-
-    return res;
   }
 }
 

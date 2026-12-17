@@ -654,6 +654,28 @@ describe('CLI dispatch tests', function cliTests() {
     expect(unmatchedRequests).to.have.length(0);
   }));
 
+  it('should report every file that failed', mochaAsync(async () => {
+    addCliStatusMessage();
+    addExpectRequest('/v1/orgs/org/apps/app/releases/1.0.2/artifacts/', { status: 400 });
+    addExpectRequest('/v1/orgs/org/apps/app/releases/1.0.2/artifacts/', { status: 400 });
+
+    const result = await executeCommand([
+      'upload',
+      '-k org:app:secret',
+      '-r 1.0.2',
+      '--apihost="http://localhost:8818"',
+      `${FIXTURE_PATH}subdir/one.js`,
+      `${FIXTURE_PATH}two.jsx`,
+    ]);
+
+    expect(result.err.code).to.equal(1);
+    expect(result.stderr).to.contain('Failed to upload: one.js');
+    expect(result.stderr).to.contain('Failed to upload: two.jsx');
+    expect(result.stderr).to.contain('Failed to upload 2 of 2 files');
+    expect(matchedRequests).to.have.length(3);
+    expect(unmatchedRequests).to.have.length(0);
+  }));
+
   // UPLOAD-MOBILE
   describe('upload-mobile', () => {
     it('should show the upload-mobile help', mochaAsync(async () => {

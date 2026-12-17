@@ -120,7 +120,31 @@ describe('CLI apiClient tests', () => {
     });
 
     expect(res.ok).to.equal(true);
+    expect(res.confirmUnsupported).to.equal(true);
     expect(fetchMock.calls().matched).to.have.length(3);
+  }));
+
+  it('should report an upload that could not be confirmed', mochaAsync(async () => {
+    fetchMock.post(
+      'http://example.com/v1/orgs/org/apps/app/releases/1.0.2/artifacts/',
+      () => ({ signed_url: 'http://example.com/upload', name: 'abc123' }),
+    );
+
+    fetchMock.put('http://example.com/upload', () => 200);
+
+    fetchMock.post(
+      'http://example.com/v1/orgs/org/apps/app/releases/1.0.2/artifacts/abc123/confirm/',
+      () => 400,
+    );
+
+    const res = await client.uploadFile({
+      data: { filepath: '~/path.js' },
+      contents: 'stuff!',
+      url: 'releases/1.0.2/artifacts',
+    });
+
+    expect(res.ok).to.equal(false);
+    expect(res.confirmFailed).to.equal(true);
   }));
 
   const fetchError = (cause) => {

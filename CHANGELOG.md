@@ -33,3 +33,4 @@
 
 # 0.18.0
 - `upload` now tells LogRocket when each sourcemap finishes uploading, instead of relying on a storage bucket notification. Self-hosted installations no longer need that notification for uploaded sourcemaps to be used.
+- `upload` now reports every file that failed before exiting, instead of stopping at the first failure. The exit code is unchanged: any failure still exits 1.

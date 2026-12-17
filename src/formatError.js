@@ -1,4 +1,4 @@
-export async function formatError(res, { verbose = false } = {}) {
+export async function formatError(res, { verbose = false, exit = true } = {}) {
   if (res.status < 300) {
     return;
   }
@@ -20,5 +20,8 @@ export async function formatError(res, { verbose = false } = {}) {
   } else {
     console.info('For additional details, rerun command with --verbose');
   }
-  process.exit(1);
+
+  if (exit) {
+    process.exit(1);
+  }
 }

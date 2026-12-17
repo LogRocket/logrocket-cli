@@ -40,6 +40,8 @@ export const handler = async (args) => {
   });
   await client.checkStatus();
 
+  let failures = 0;
+
   const uploadFile = async ({ path, name }) => {
     console.info(`Uploading: ${name}`);
 
@@ -55,8 +57,13 @@ export const handler = async (args) => {
       const res = await client.uploadFile(data);
 
       if (!res.ok) {
-        console.error(`Failed to upload: ${name}`);
-        await formatError(res, { verbose });
+        failures += 1;
+        console.error(res.confirmFailed
+          ? `Uploaded, but could not confirm: ${name}`
+          : `Failed to upload: ${name}`);
+        await formatError(res, { verbose, exit: false });
+      } else if (res.confirmUnsupported) {
+        console.warn(`Uploaded, but LogRocket did not confirm: ${name}. It may not be used.`);
       }
     } catch (err) {
       console.error(err.message);
@@ -76,6 +83,11 @@ export const handler = async (args) => {
   const CHUNK_SIZE = 10;
   for (let i = 0; i < fileList.length; i += CHUNK_SIZE) {
     await Promise.all(fileList.slice(i, i + CHUNK_SIZE).map(uploadFile));
+  }
+
+  if (failures > 0) {
+    console.error(`Failed to upload ${failures} of ${fileList.length} files`);
+    process.exit(1);
   }
 
   console.info('Success!');
